@@ -1,78 +1,43 @@
 'use client';
 
-import { useState } from 'react';
-import { addCarousel } from './actions';
+import { addCarousel, updateCarousel } from './actions';
 
-export default function CarouselForm() {
-  const [imageUrl, setImageUrl] = useState('');
-  const [uploading, setUploading] = useState(false);
-  const [error, setError] = useState('');
+type Item = { id: string | number; title: string; caption: string; image_url: string; video_url: string; youtube_id: string };
 
-  async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setUploading(true);
-    setError('');
-    const fd = new FormData();
-    fd.append('file', file);
-    try {
-      const r = await fetch('/api/upload', { method: 'POST', body: fd });
-      const j = await r.json();
-      if (!r.ok) throw Error(j.error || 'Falha no upload');
-      setImageUrl(j.url);
-    } catch (err: any) {
-      setError(err.message);
-    } finally {
-      setUploading(false);
-    }
-  }
+const box: React.CSSProperties = { display: 'grid', gap: 14, padding: 16, border: '1px solid #e6ece8', borderRadius: 16, background: '#fff' };
+const inp: React.CSSProperties = { width: '100%', padding: '12px 14px', border: '1px solid #d9e3de', borderRadius: 12, background: '#fff' };
+
+export default function CarouselForm({ item }: { item?: Item }) {
+  const action = item ? updateCarousel : addCarousel;
 
   return (
-    <form action={addCarousel} style={{ display: 'grid', gap: 12, maxWidth: 560 }}>
-      <label className="field" style={{ color: 'var(--texto)' }}>
-        <span style={{ color: 'var(--texto-claro)', fontSize: '0.9rem' }}>Titulo (opcional)</span>
-        <input name="title" style={inp} />
+    <form action={action} style={box}>
+      {item && <input type="hidden" name="id" defaultValue={String(item.id)} />}
+      <label className="field">
+        <span>Título</span>
+        <input name="title" defaultValue={item?.title || ''} placeholder="Ex.: Ação social no bairro" style={inp} />
       </label>
-      <label className="field" style={{ color: 'var(--texto)' }}>
-        <span style={{ color: 'var(--texto-claro)', fontSize: '0.9rem' }}>Legenda (opcional)</span>
-        <textarea name="caption" rows={2} style={inp} />
+      <label className="field">
+        <span>Legenda</span>
+        <textarea name="caption" defaultValue={item?.caption || ''} placeholder="Texto complementar do slide" style={{ ...inp, minHeight: 90 }} />
       </label>
-
-      <label className="field" style={{ color: 'var(--texto)' }}>
-        <span style={{ color: 'var(--texto-claro)', fontSize: '0.9rem' }}>Enviar imagem</span>
+      <label className="field">
+        <span>Imagem (opcional)</span>
+        <input name="image_url" defaultValue={item?.image_url || ''} placeholder="/api/media/arquivo.jpg" style={inp} />
+      </label>
+      <label className="field">
+        <span>Link do YouTube (opcional)</span>
         <input
-          type="file"
-          accept="image/jpeg,image/png,image/webp,image/gif"
-          onChange={onFile}
-          style={{ ...inp, padding: 10 }}
+          name="video_url"
+          defaultValue={item?.video_url || (item?.youtube_id ? `https://www.youtube.com/watch?v=${item.youtube_id}` : '')}
+          placeholder="https://www.youtube.com/watch?v=... ou https://www.youtube.com/shorts/..."
+          style={inp}
         />
+        <small className="small" style={{ color: '#5f716b' }}>
+          Aceita vídeos normais, links encurtados (youtu.be) e também Shorts do YouTube.
+        </small>
       </label>
-      {uploading && <p className="muted small">Enviando imagem...</p>}
-      {error && <p className="error">{error}</p>}
-      {imageUrl && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <img src={imageUrl} alt="Preview" style={{ width: 120, height: 68, borderRadius: 8, objectFit: 'cover' }} />
-          <span className="small muted">Imagem pronta</span>
-        </div>
-      )}
-      <input type="hidden" name="image_url" value={imageUrl} />
-
-      <label className="field" style={{ color: 'var(--texto)' }}>
-        <span style={{ color: 'var(--texto-claro)', fontSize: '0.9rem' }}>Link do YouTube (cole a URL completa)</span>
-        <input name="video_url" placeholder="https://www.youtube.com/watch?v=..." style={inp} />
-      </label>
-      <input type="hidden" name="youtube_id" value="" />
-      <input type="hidden" name="link_url" value="" />
-
-      <button className="btn btn-primary" type="submit" disabled={uploading}>
-        Adicionar a galeria
-      </button>
+      <button className="btn" type="submit">{item ? 'Salvar alterações' : 'Adicionar item'}</button>
     </form>
   );
 }
-
-const inp = {
-  background: '#fff',
-  color: 'var(--texto)',
-  border: '1px solid #c9d4ce',
-} as const;
