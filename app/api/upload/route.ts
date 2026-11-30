@@ -1,6 +1,6 @@
 
 import { NextResponse } from 'next/server';
-import { getAdmin } from '../../../lib/auth';
+import { getAdmin, canAccess } from '../../../lib/auth';
 import { pool } from '../../../lib/db';
 import { randomUUID } from 'crypto';
 
