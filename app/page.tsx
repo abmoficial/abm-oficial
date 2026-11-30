@@ -360,10 +360,12 @@ export default async function Home() {
           }
         }
 
+        /* O SiteHeader já ocupa espaço no fluxo normal da página. */
+        .abm-site .hero { padding-top: 12px; }
         /* Banner independente: largura máxima, sem recorte ou faixas vazias. */
         .abm-site .hero-wide-banner {
           width: min(1120px, 92%);
-          margin: 0 auto 24px;
+          margin: 0 auto 12px;
         }
         .abm-site .hero-card h3 { margin-top: 0; }
         .abm-site .hero-grid { gap: 24px; }
@@ -371,7 +373,8 @@ export default async function Home() {
         .abm-site .hero-actions { margin-bottom: 16px; }
         .abm-site .hero-text { margin-bottom: 16px; }
         @media (max-width: 768px) {
-          .abm-site .hero-wide-banner { width: 100%; margin-bottom: 14px; }
+          .abm-site .hero { padding-top: 6px; }
+          .abm-site .hero-wide-banner { width: 100%; margin-bottom: 10px; }
           .abm-site .hero-grid { gap: 14px !important; }
           .abm-site .hero-stats { margin-top: 12px; }
           .abm-site .hero-card { padding: 12px; }
@@ -395,10 +398,6 @@ export default async function Home() {
         )}
         <div className="container hero-grid">
           <div>
-            <div className="hero-badge">
-              Associação sem fins lucrativos
-            </div>
-
             <h1>
               {s.hero_title || 'Juntos transformamos vidas'}
             </h1>
