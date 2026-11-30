@@ -37,17 +37,22 @@ function signature(buf: Buffer, t: string) {
 export async function POST(req: Request) {
   const a = await getAdmin();
 
-  if (
-  !a ||
-  !(
-    ['admin', 'publisher', 'editor', 'director'].includes(a.role) ||
-    (
-      a.role === 'staff' &&
-      (['site', 'carousel', 'stories', 'campaigns', 'shop'] as const)
-        .some(area => canAccess(a, area))
+    if (
+    !a ||
+    !(
+      ['admin', 'publisher', 'editor', 'director'].includes(a.role) ||
+      (
+        a.role === 'staff' &&
+        (['site', 'carousel', 'stories', 'campaigns', 'shop'] as const)
+          .some(area => canAccess(a, area))
+      )
     )
-  )
-) {
+  ) {
+    return NextResponse.json(
+      { error: 'Não autorizado' },
+      { status: 401 }
+    );
+  }
 
   const origin = req.headers.get('origin');
   const host = req.headers.get('host');
