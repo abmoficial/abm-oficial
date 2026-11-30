@@ -246,6 +246,18 @@ export default async function Admin({
                       </form>
                     )}
                   </div>
+                  
+{editable && canAccess(a, 'carousel') && (
+  <CarouselForm item={{
+    id: String(item.id),
+    title: item.title,
+    caption: item.caption,
+    image_url: item.image_url,
+    video_url: item.video_url,
+    youtube_id: item.youtube_id,
+  }} />
+)}
+
                 </div>
               ))}
               {carousel.length === 0 && <p className="muted">Galeria vazia.</p>}
