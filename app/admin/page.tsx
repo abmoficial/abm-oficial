@@ -239,7 +239,7 @@ export default async function Admin({
                       <input type="hidden" name="id" value={item.id} />
                       <button className="btn btn-outline" type="submit">{item.active ? 'Ocultar' : 'Mostrar'}</button>
                     </form>
-                    {a.role === 'admin' && (
+                    {['admin', 'director', 'staff'].includes(a.role) && (
                       <form action={deleteCarousel}>
                         <input type="hidden" name="id" value={item.id} />
                         <button className="btn" type="submit" style={{ background: '#fee', color: '#a00' }}>Excluir</button>
