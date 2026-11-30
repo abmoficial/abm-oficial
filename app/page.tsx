@@ -594,6 +594,7 @@ export default async function Home() {
 
           <div className="donate-box">
             <Donation
+              requiresEmail={process.env.MERCADOPAGO_PIX_ENABLED === 'true'}
               campaigns={cs.map((c: any) => ({
                 id: c.id,
                 title: c.title,

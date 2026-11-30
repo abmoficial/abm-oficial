@@ -9,7 +9,7 @@ const DEFAULT_PRESETS: Preset[] = [
  { value: '120', label: 'R$ 120', desc: '1 curso' },
  { value: '180', label: 'R$ 180', desc: 'kit completo' },
 ];
-export default function Donation({ campaigns, presets }: { campaigns: Camp[]; presets?: Preset[] }) {
+export default function Donation({ campaigns, presets, requiresEmail = true }: { campaigns: Camp[]; presets?: Preset[]; requiresEmail?: boolean }) {
  const options = presets?.length ? presets : DEFAULT_PRESETS;
  const [amount,setAmount] = useState(options[0]?.value || '50');
  const [name,setName] = useState(''); const [email,setEmail] = useState('');
@@ -21,7 +21,7 @@ export default function Donation({ campaigns, presets }: { campaigns: Camp[]; pr
  async function submit(e: React.FormEvent<HTMLFormElement>) {
   e.preventDefault(); setLoading(true); setError(''); setPix(null); setCopied(false); setReported(false); setReportError(''); setCopyError('');
   try {
-   const r = await fetch('/api/pix',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({amount,name,email,campaignId:campaign || null})});
+   const r = await fetch('/api/pix',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({amount,name,...(requiresEmail ? {email:email.trim()} : {}),campaignId:campaign || null})});
    const j = await r.json(); if (!r.ok) throw Error(j.error || 'Erro ao gerar Pix');
    if (typeof j.code !== 'string' || typeof j.qr !== 'string' || !/^[A-F0-9]{24}$/.test(j.txid)) throw Error('Resposta Pix incompleta. Tente novamente.');
    setPix({code:j.code,qr:j.qr,receiver:j.receiver,txid:j.txid,provider:j.provider || 'static_pix'});
@@ -37,7 +37,7 @@ export default function Donation({ campaigns, presets }: { campaigns: Camp[]; pr
   <div className="amount-options">{options.map(p=><button key={p.value} type="button" className={`amount-btn ${amount===p.value?'active':''}`} onClick={()=>setAmount(p.value)}>{p.label}{p.desc && <small>{p.desc}</small>}</button>)}</div>
   <div className="field"><label htmlFor="valor">Ou digite outro valor (R$)</label><input id="valor" type="number" step="0.01" min="1" max="1000000" required value={amount} onChange={e=>setAmount(e.target.value)} placeholder="Ex: 250" /></div>
   <div className="field"><label htmlFor="nome">Seu nome (opcional)</label><input id="nome" maxLength={80} value={name} onChange={e=>setName(e.target.value)} placeholder="Como podemos te chamar?" /></div>
-  <div className="field"><label htmlFor="email">E-mail para gerar o Pix pelo Mercado Pago</label><input id="email" type="email" autoComplete="email" maxLength={254} value={email} onChange={e=>setEmail(e.target.value)} placeholder="seuemail@exemplo.com" /><small>Necessário para o Pix automático; enquanto o sistema antigo estiver ativo, é opcional.</small></div>
+  {requiresEmail && <div className="field"><label htmlFor="email">Seu e-mail</label><input id="email" type="email" autoComplete="email" maxLength={254} required value={email} onChange={e=>setEmail(e.target.value)} placeholder="seuemail@exemplo.com" /><small>Necessário para gerar o Pix com confirmação automática pelo Mercado Pago.</small></div>}
   {campaigns.length>0 && <div className="field"><label htmlFor="camp">Destinar a um projeto</label><select id="camp" value={campaign} onChange={e=>setCampaign(e.target.value)}><option value="">Contribuição geral</option>{campaigns.map(c=><option key={c.id} value={c.id}>{c.title}</option>)}</select></div>}
   <button className="btn btn-gold btn-lg" style={{width:'100%'}} disabled={loading} type="submit">{loading?'Gerando Pix seguro...':'Gerar Pix agora'}</button>
   {error && <p className="error" role="alert">{error}</p>}
