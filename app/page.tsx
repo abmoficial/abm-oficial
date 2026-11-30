@@ -387,6 +387,7 @@ export default async function Home() {
         showImpact={stats.length > 0}
         showGallery={carousel.length > 0}
         showProjects={cs.length > 0}
+        showShop={s.shop_visible !== false}
       />
 
       {/* HERO */}
@@ -661,7 +662,7 @@ export default async function Home() {
               <a href="#historias">Histórias</a>
               <a href="#impacto">Impacto</a>
               <a href="#doar">Doar</a>
-              <a href="/loja">Lojinha virtual</a>
+              {s.shop_visible !== false && <a href="/loja">Lojinha virtual</a>}
             </div>
 
             <div className="footer-links">

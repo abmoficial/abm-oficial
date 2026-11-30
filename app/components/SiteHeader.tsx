@@ -5,6 +5,7 @@ type Props = {
   showImpact?: boolean;
   showGallery?: boolean;
   showProjects?: boolean;
+  showShop?: boolean;
 };
 
 export default function SiteHeader({
@@ -12,6 +13,7 @@ export default function SiteHeader({
   showImpact = true,
   showGallery = false,
   showProjects = false,
+  showShop = true,
 }: Props) {
   return (
     <header className={styles.header}>
@@ -32,7 +34,7 @@ export default function SiteHeader({
           {showGallery && <a href="/#galeria">Galeria</a>}
           {showProjects && <a href="/#projetos">Projetos</a>}
           <a href="/#doar">Doar</a>
-          <a href="/loja">Lojinha</a>
+          {showShop && <a href="/loja">Lojinha</a>}
         </nav>
 
         <a className={styles.donateButton} href="/#doar">
@@ -48,7 +50,7 @@ export default function SiteHeader({
             {showGallery && <a href="/#galeria">Galeria</a>}
             {showProjects && <a href="/#projetos">Projetos</a>}
             <a href="/#doar">Doar</a>
-            <a href="/loja">Lojinha</a>
+            {showShop && <a href="/loja">Lojinha</a>}
           </nav>
         </details>
       </div>

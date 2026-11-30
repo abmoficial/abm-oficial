@@ -107,3 +107,7 @@ ALTER TABLE site_settings ADD COLUMN IF NOT EXISTS color_button_text TEXT NOT NU
 ALTER TABLE site_settings
 ADD COLUMN IF NOT EXISTS hero_images
 TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[];
+
+-- ABM - Controle de visibilidade da lojinha
+ALTER TABLE site_settings
+ADD COLUMN IF NOT EXISTS shop_visible BOOLEAN NOT NULL DEFAULT TRUE;

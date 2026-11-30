@@ -10,6 +10,10 @@ export const runtime = 'nodejs';
 export async function POST(req: Request) {
   try {
     await ensureSchema();
+    const settings = await pool.query('SELECT shop_visible FROM site_settings WHERE id=1');
+    if (settings.rows[0]?.shop_visible !== true) {
+      return NextResponse.json({ error: 'Lojinha temporariamente indisponível.' }, { status: 503 });
+    }
     const body = await req.json();
     const productId = Number(body.productId);
     if (!productId) {
@@ -34,11 +38,13 @@ export async function POST(req: Request) {
     const accessToken = randomBytes(24).toString('hex');
     const code = makePix(product.price_cents, txid);
 
-    await pool.query(
+    const created = await pool.query(
       `INSERT INTO shop_orders
         (product_id, product_title, amount_cents, buyer_name, buyer_email,
          recipient_name, gift_message, pix_txid, access_token)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+       SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9
+       WHERE EXISTS (SELECT 1 FROM site_settings WHERE id=1 AND shop_visible=true)
+       RETURNING id`,
       [
         product.id,
         product.title,
@@ -51,6 +57,10 @@ export async function POST(req: Request) {
         accessToken,
       ]
     );
+
+    if (!created.rowCount) {
+      return NextResponse.json({ error: 'Lojinha temporariamente indisponível.' }, { status: 503 });
+    }
 
     const qr = await QRCode.toDataURL(code, { margin: 2, width: 320 });
 

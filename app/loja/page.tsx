@@ -2,6 +2,7 @@ import { pool } from '../../lib/db';
 import BuyButton from './BuyButton';
 import { ensureSchema } from '../../lib/schema';
 import { getAdmin } from '../../lib/auth';
+import { redirect } from 'next/navigation';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,7 +18,8 @@ const typeLabel: Record<string, string> = {
 export default async function LojaPage() {
   await ensureSchema();
   const admin = await getAdmin();
-  const s = (await pool.query('SELECT site_name, primary_color FROM site_settings WHERE id=1')).rows[0] || {};
+  const s = (await pool.query('SELECT site_name, primary_color, shop_visible FROM site_settings WHERE id=1')).rows[0] || {};
+  if (s.shop_visible === false) redirect('/');
   const products = (
     await pool.query(
       'SELECT * FROM shop_products WHERE active=true ORDER BY featured DESC, sort_order, id'

@@ -12,6 +12,7 @@ import {
 import StoryForm from './StoryForm';
 import CarouselForm from './CarouselForm';
 import SiteForm from './SiteForm';
+import ShopVisibility from './ShopVisibility';
 import CampaignForm from './CampaignForm';
 import ImpactCard from './ImpactCard';
 import ShopProductForm from './ShopProductForm';
@@ -375,9 +376,10 @@ export default async function Admin({
         {tab === 'shop' && (
           <>
             <h2 style={h2}>Lojinha virtual (produtos digitais)</h2>
+            {a.role === 'admin' && <ShopVisibility visible={s.shop_visible !== false} />}
             <p className="muted" style={{ marginBottom: 20 }}>
               Somente itens digitais: cartões, mensagens, wallpapers, certificados, e-books… Sem entrega física.
-              {' '}<a href="/loja" target="_blank">Abrir lojinha ↗</a>
+              {s.shop_visible !== false && (<> <a href="/loja" target="_blank" rel="noopener noreferrer">Abrir lojinha ↗</a></>)}
             </p>
 
             <div className="grid" style={{ marginBottom: 20 }}>
