@@ -516,63 +516,32 @@ td, th { padding: 10px; border-bottom: 1px solid #eee; text-align: left; }
 }
 
 /* ABM - Compactação das seções públicas */
-
 .abm-site section:not(.hero) {
   padding-top: 24px;
   padding-bottom: 24px;
 }
-
-.abm-site .section-header {
-  margin-bottom: 18px;
-}
-
-.abm-site .section-header .label {
-  margin-bottom: 6px;
-}
-
-.abm-site .section-header h2 {
-  margin-bottom: 8px;
-}
-
-.abm-site .about-content h2 {
-  margin-bottom: 10px;
-}
-
-.abm-site .cta-final p {
-  margin-bottom: 16px;
-}
+.abm-site .hero { padding-bottom: 24px; }
+.abm-site .section-header { margin-bottom: 18px; }
+.abm-site .section-header .label { margin-bottom: 6px; }
+.abm-site .section-header h2 { margin-bottom: 8px; }
+.abm-site .about-content h2 { margin-bottom: 10px; }
+.abm-site .cta-final h2 { margin-bottom: 8px; }
+.abm-site .cta-final p { margin-bottom: 16px; }
+.abm-site .hero-card p:last-child { margin-bottom: 0; }
 
 @media (max-width: 768px) {
   .abm-site section:not(.hero) {
     padding-top: 12px;
     padding-bottom: 12px;
   }
-
-  .abm-site .hero {
-    padding-bottom: 12px !important;
-  }
-
-  .abm-site .section-header {
-    margin-bottom: 12px;
-  }
-
+  .abm-site .hero { padding-bottom: 12px !important; }
+  .abm-site .section-header { margin-bottom: 12px; }
   .abm-site .stories-grid,
   .abm-site .impact-grid,
   .abm-site .campaigns-grid,
-  .abm-site .help-grid {
-    gap: 12px;
-  }
-
+  .abm-site .help-grid { gap: 12px; }
   .abm-site .story-card,
-  .abm-site .impact-card {
-    padding: 16px;
-  }
-
-  .abm-site .about-content h2 {
-    margin-bottom: 6px;
-  }
-
-  .abm-site .cta-final p {
-    margin-bottom: 12px;
-  }
+  .abm-site .impact-card { padding: 16px; }
+  .abm-site .about-content h2 { margin-bottom: 6px; }
+  .abm-site .cta-final p { margin-bottom: 12px; }
 }
