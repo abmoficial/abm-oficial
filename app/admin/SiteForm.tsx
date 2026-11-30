@@ -1,7 +1,10 @@
+
 'use client';
 
+import { useState } from 'react';
 import { saveSite } from './actions';
 import ImageUploadField from './ImageUploadField';
+import HeroImagesField from './HeroImagesField';
 
 const inp = {
   background: '#fff',
@@ -21,12 +24,32 @@ function Field({
   textarea?: boolean;
 }) {
   return (
-    <label className="field" style={{ color: 'var(--texto)' }}>
-      <span style={{ color: 'var(--texto-claro)', fontSize: '0.9rem' }}>{label}</span>
+    <label
+      className="field"
+      style={{ color: 'var(--texto)' }}
+    >
+      <span
+        style={{
+          color: 'var(--texto-claro)',
+          fontSize: '0.9rem',
+        }}
+      >
+        {label}
+      </span>
+
       {textarea ? (
-        <textarea name={name} defaultValue={defaultValue} rows={3} style={inp} />
+        <textarea
+          name={name}
+          defaultValue={defaultValue}
+          rows={3}
+          style={inp}
+        />
       ) : (
-        <input name={name} defaultValue={defaultValue} style={inp} />
+        <input
+          name={name}
+          defaultValue={defaultValue}
+          style={inp}
+        />
       )}
     </label>
   );
@@ -42,15 +65,36 @@ function ColorField({
   defaultValue: string;
 }) {
   const id = `color-${name}`;
+
   return (
-    <label className="field" style={{ color: 'var(--texto)' }}>
-      <span style={{ color: 'var(--texto-claro)', fontSize: '0.9rem' }}>{label}</span>
-      <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+    <label
+      className="field"
+      style={{ color: 'var(--texto)' }}
+    >
+      <span
+        style={{
+          color: 'var(--texto-claro)',
+          fontSize: '0.9rem',
+        }}
+      >
+        {label}
+      </span>
+
+      <div
+        style={{
+          display: 'flex',
+          gap: 12,
+          alignItems: 'center',
+        }}
+      >
         <input
           type="color"
           defaultValue={defaultValue}
           onChange={(e) => {
-            const el = document.getElementById(id) as HTMLInputElement | null;
+            const el = document.getElementById(
+              id
+            ) as HTMLInputElement | null;
+
             if (el) el.value = e.target.value;
           }}
           style={{
@@ -62,6 +106,7 @@ function ColorField({
             cursor: 'pointer',
           }}
         />
+
         <input
           id={id}
           name={name}
@@ -83,7 +128,13 @@ function ColorField({
   );
 }
 
-function Group({ title, children }: { title: string; children: React.ReactNode }) {
+function Group({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
   return (
     <div style={{ marginBottom: 28 }}>
       <h4
@@ -97,80 +148,270 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
       >
         {title}
       </h4>
+
       {children}
     </div>
   );
 }
 
-export default function SiteForm({ s }: { s: Record<string, any> }) {
+export default function SiteForm({
+  s,
+}: {
+  s: Record<string, any>;
+}) {
+  const [heroBusy, setHeroBusy] = useState(false);
+
+  // Preserva as imagens cadastradas e o banner antigo.
+  const heroImages: string[] =
+    Array.isArray(s.hero_images) &&
+    s.hero_images.length > 0
+      ? s.hero_images
+      : s.hero_image
+        ? [s.hero_image]
+        : [];
+
   return (
-    <form action={saveSite}>
+    <form
+      action={saveSite}
+      onSubmit={(e) => {
+        if (heroBusy) {
+          e.preventDefault();
+        }
+      }}
+    >
+      {/* IDENTIDADE VISUAL */}
+
       <Group title="Identidade">
-        <Field name="site_name" label="Nome da associacao" defaultValue={s.site_name} />
-        <ImageUploadField name="logo_url" label="Logo da associacao" defaultUrl={s.logo_url || ''} />
-        <ImageUploadField name="hero_image" label="Imagem do banner (hero)" defaultUrl={s.hero_image || ''} />
+        <Field
+          name="site_name"
+          label="Nome da associação"
+          defaultValue={s.site_name}
+        />
+
+        <ImageUploadField
+          name="logo_url"
+          label="Logo da associação"
+          defaultUrl={s.logo_url || ''}
+        />
+
+        <HeroImagesField
+          initialImages={heroImages}
+          onBusyChange={setHeroBusy}
+        />
       </Group>
+
+      {/* CORES DO SITE */}
 
       <Group title="Cores do site">
         <ColorField
           name="primary_color"
-          label="Cor principal (titulos e destaques)"
-          defaultValue={s.primary_color || '#1a4d42'}
+          label="Cor principal (títulos e destaques)"
+          defaultValue={
+            s.primary_color || '#1a4d42'
+          }
         />
+
         <ColorField
           name="color_header"
-          label="Cor do cabecalho"
-          defaultValue={s.color_header || s.primary_color || '#0f2e28'}
+          label="Cor do cabeçalho"
+          defaultValue={
+            s.color_header ||
+            s.primary_color ||
+            '#0f2e28'
+          }
         />
+
         <ColorField
           name="color_footer"
-          label="Cor do rodape"
-          defaultValue={s.color_footer || s.primary_color || '#0f2e28'}
+          label="Cor do rodapé"
+          defaultValue={
+            s.color_footer ||
+            s.primary_color ||
+            '#0f2e28'
+          }
         />
+
         <ColorField
           name="color_button"
-          label="Cor dos botoes"
-          defaultValue={s.color_button || s.primary_color || '#1a4d42'}
+          label="Cor dos botões"
+          defaultValue={
+            s.color_button ||
+            s.primary_color ||
+            '#1a4d42'
+          }
         />
+
         <ColorField
           name="color_button_text"
-          label="Cor do texto dos botoes"
-          defaultValue={s.color_button_text || '#ffffff'}
+          label="Cor do texto dos botões"
+          defaultValue={
+            s.color_button_text || '#ffffff'
+          }
         />
       </Group>
 
+      {/* BANNER PRINCIPAL */}
+
       <Group title="Banner principal">
-        <Field name="hero_title" label="Titulo" defaultValue={s.hero_title} />
-        <Field name="hero_text" label="Texto" defaultValue={s.hero_text} textarea />
-        <Field name="button_text" label="Texto do botao" defaultValue={s.button_text} />
+        <Field
+          name="hero_title"
+          label="Título"
+          defaultValue={s.hero_title}
+        />
+
+        <Field
+          name="hero_text"
+          label="Texto"
+          defaultValue={s.hero_text}
+          textarea
+        />
+
+        <Field
+          name="button_text"
+          label="Texto do botão"
+          defaultValue={s.button_text}
+        />
       </Group>
 
-      <Group title="Secao Sobre">
-        <Field name="about_title" label="Titulo" defaultValue={s.about_title} />
-        <Field name="about_text" label="Texto" defaultValue={s.about_text} textarea />
+      {/* SOBRE A ASSOCIAÇÃO */}
+
+      <Group title="Seção Sobre">
+        <Field
+          name="about_title"
+          label="Título"
+          defaultValue={s.about_title}
+        />
+
+        <Field
+          name="about_text"
+          label="Texto"
+          defaultValue={s.about_text}
+          textarea
+        />
       </Group>
 
-      <Group title="Titulos das secoes">
-        <Field name="stories_title" label="Titulo Historias" defaultValue={s.stories_title} />
-        <Field name="stories_subtitle" label="Subtitulo Historias" defaultValue={s.stories_subtitle} textarea />
-        <Field name="impact_title" label="Titulo Impacto" defaultValue={s.impact_title} />
-        <Field name="impact_subtitle" label="Subtitulo Impacto" defaultValue={s.impact_subtitle} textarea />
-        <Field name="donate_title" label="Titulo Doacao" defaultValue={s.donate_title} />
-        <Field name="donate_subtitle" label="Subtitulo Doacao" defaultValue={s.donate_subtitle} textarea />
-        <Field name="cta_title" label="Titulo CTA final" defaultValue={s.cta_title} />
-        <Field name="cta_text" label="Texto CTA final" defaultValue={s.cta_text} textarea />
+      {/* TÍTULOS DAS SEÇÕES */}
+
+      <Group title="Títulos das seções">
+        <Field
+          name="stories_title"
+          label="Título Histórias"
+          defaultValue={s.stories_title}
+        />
+
+        <Field
+          name="stories_subtitle"
+          label="Subtítulo Histórias"
+          defaultValue={s.stories_subtitle}
+          textarea
+        />
+
+        <Field
+          name="impact_title"
+          label="Título Impacto"
+          defaultValue={s.impact_title}
+        />
+
+        <Field
+          name="impact_subtitle"
+          label="Subtítulo Impacto"
+          defaultValue={s.impact_subtitle}
+          textarea
+        />
+
+        <Field
+          name="donate_title"
+          label="Título Doação"
+          defaultValue={s.donate_title}
+        />
+
+        <Field
+          name="donate_subtitle"
+          label="Subtítulo Doação"
+          defaultValue={s.donate_subtitle}
+          textarea
+        />
+
+        <Field
+          name="cta_title"
+          label="Título CTA final"
+          defaultValue={s.cta_title}
+        />
+
+        <Field
+          name="cta_text"
+          label="Texto CTA final"
+          defaultValue={s.cta_text}
+          textarea
+        />
       </Group>
 
-      <Group title="Rodape e contato">
-        <Field name="footer_text" label="Texto do rodape" defaultValue={s.footer_text} />
-        <Field name="contact_email" label="E-mail de contato" defaultValue={s.contact_email} />
-        <Field name="contact_whatsapp" label="WhatsApp (so numeros)" defaultValue={s.contact_whatsapp} />
-        <Field name="youtube_url" label="Link YouTube" defaultValue={s.youtube_url} />
-        <Field name="instagram_url" label="Link Instagram" defaultValue={s.instagram_url} />
+      {/* RODAPÉ E CONTATOS */}
+
+      <Group title="Rodapé e contato">
+        <Field
+          name="footer_text"
+          label="Texto do rodapé"
+          defaultValue={s.footer_text}
+        />
+
+        <Field
+          name="contact_email"
+          label="E-mail de contato"
+          defaultValue={s.contact_email}
+        />
+
+        <Field
+          name="contact_whatsapp"
+          label="WhatsApp (somente números)"
+          defaultValue={s.contact_whatsapp}
+        />
+
+        <Field
+          name="youtube_url"
+          label="Link YouTube"
+          defaultValue={s.youtube_url}
+        />
+
+        <Field
+          name="instagram_url"
+          label="Link Instagram"
+          defaultValue={s.instagram_url}
+        />
       </Group>
 
-      <button className="btn btn-primary" type="submit" style={{ marginTop: 8 }}>
-        Salvar tudo
+      {/* BOTÃO SALVAR */}
+
+      {heroBusy && (
+        <p
+          role="status"
+          style={{
+            color: 'var(--verde)',
+            background: '#e8f3f0',
+            padding: 12,
+            borderRadius: 10,
+            marginBottom: 12,
+            fontSize: 14,
+          }}
+        >
+          Enviando imagens do banner.
+          Aguarde a conclusão para salvar.
+        </p>
+      )}
+
+      <button
+        className="btn btn-primary"
+        type="submit"
+        disabled={heroBusy}
+        style={{
+          marginTop: 8,
+          opacity: heroBusy ? 0.6 : 1,
+          cursor: heroBusy ? 'wait' : 'pointer',
+        }}
+      >
+        {heroBusy
+          ? 'Enviando imagens...'
+          : 'Salvar tudo'}
       </button>
     </form>
   );
