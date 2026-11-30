@@ -1,6 +1,5 @@
 'use client';
-
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 export default function HeroSlider({ images = [] }: { images?: string[] }) {
   const slides = Array.from(new Set(images.filter(Boolean)));
@@ -8,71 +7,58 @@ export default function HeroSlider({ images = [] }: { images?: string[] }) {
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [hovered, setHovered] = useState(false);
-  const [reducedMotion, setReducedMotion] = useState(false);
-  const current = total ? index % total : 0;
-
+  const [focused, setFocused] = useState(false);
+  const [reduced, setReduced] = useState(false);
+  const touch = useRef<{ x: number; y: number } | null>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const current = index % Math.max(total, 1);
   useEffect(() => {
-    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const update = () => setReducedMotion(media.matches);
-    update();
-    media.addEventListener('change', update);
-    return () => media.removeEventListener('change', update);
+    const m = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const update = () => setReduced(m.matches);
+    update(); m.addEventListener('change', update);
+    return () => m.removeEventListener('change', update);
   }, []);
-
   useEffect(() => {
-    if (total <= 1 || paused || hovered || reducedMotion) return;
-    const timer = window.setInterval(() => {
-      setIndex(previous => (previous + 1) % total);
-    }, 5000);
+    if (total < 2 || paused || hovered || focused || reduced) return;
+    const timer = window.setInterval(() => setIndex(i => (i + 1) % total), 5000);
     return () => window.clearInterval(timer);
-  }, [total, paused, hovered, reducedMotion]);
-
-  if (!total) return <div className="hero-card-image-empty">💚</div>;
-  if (total === 1) return <img src={slides[0]} alt="Banner da Associação Beneficente Manancial" className="hero-banner" loading="eager" decoding="async" />;
-
-  return (
-    <div className="abm-hero-slider" role="region" aria-label="Banners da associação"
-      onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}>
-      <style>{`
-        .abm-hero-slider { position: relative; width: 100%; min-width: 0; overflow: hidden; border-radius: 16px; background: #f0f4f1; }
-        .abm-hero-slider-stage { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; }
-        .abm-hero-slider-slide { position: absolute; inset: 0; opacity: 0; visibility: hidden; transition: opacity .65s ease, visibility .65s ease; }
-        .abm-hero-slider-slide.active { opacity: 1; visibility: visible; }
-        .abm-hero-slider-slide img { display: block; width: 100%; height: 100%; object-fit: contain; object-position: center; }
-        .abm-hero-slider-arrow { position: absolute; top: 50%; transform: translateY(-50%); z-index: 5; width: 38px; height: 38px; display: flex; align-items: center; justify-content: center; border: 1px solid rgba(255,255,255,.3); border-radius: 50%; background: rgba(15,46,40,.72); color: white; font-size: 24px; cursor: pointer; padding: 0; }
-        .abm-hero-slider-arrow:hover { background: rgba(15,46,40,.95); }
-        .abm-hero-slider-prev { left: 10px; }
-        .abm-hero-slider-next { right: 10px; }
-        .abm-hero-slider-controls { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 5px; padding: 5px 8px; background: rgba(15,46,40,.05); }
-        .abm-hero-slider-dot { display: flex; align-items: center; justify-content: center; width: 24px; height: 28px; border: 0; background: transparent; cursor: pointer; padding: 0; }
-        .abm-hero-slider-dot span { display: block; width: 8px; height: 8px; border-radius: 20px; background: rgba(15,46,40,.25); transition: all .25s ease; }
-        .abm-hero-slider-dot.active span { width: 20px; background: var(--verde, #1a4d42); }
-        .abm-hero-slider-pause { min-width: 32px; min-height: 32px; border: 0; border-radius: 8px; padding: 4px; background: transparent; color: var(--verde, #1a4d42); font-size: 15px; cursor: pointer; }
-        @media (max-width: 768px) {
-          .abm-hero-slider { border-radius: 12px; }
-          .abm-hero-slider-arrow { width: 34px; height: 34px; font-size: 22px; }
-          .abm-hero-slider-prev { left: 6px; }
-          .abm-hero-slider-next { right: 6px; }
-        }
-        @media (prefers-reduced-motion: reduce) {
-          .abm-hero-slider-slide, .abm-hero-slider-dot span { transition: none; }
-        }
-      `}</style>
-      <div className="abm-hero-slider-stage" aria-live="off">
-        {slides.map((url, i) => (
-          <div key={url} className={'abm-hero-slider-slide' + (i === current ? ' active' : '')} aria-hidden={i !== current}>
-            <img src={url} alt={`Banner ${i + 1} da Associação Manancial`} loading={i === 0 ? 'eager' : 'lazy'} decoding="async" draggable={false} />
-          </div>
-        ))}
-        <button type="button" className="abm-hero-slider-arrow abm-hero-slider-prev" aria-label="Imagem anterior" onClick={() => setIndex(v => (v % total - 1 + total) % total)}>‹</button>
-        <button type="button" className="abm-hero-slider-arrow abm-hero-slider-next" aria-label="Próxima imagem" onClick={() => setIndex(v => (v + 1) % total)}>›</button>
-      </div>
-      <div className="abm-hero-slider-controls">
-        {slides.map((url, i) => (
-          <button key={url} type="button" className={'abm-hero-slider-dot' + (i === current ? ' active' : '')} aria-label={`Exibir imagem ${i + 1}`} aria-current={i === current ? 'true' : undefined} onClick={() => setIndex(i)}><span /></button>
-        ))}
-        {!reducedMotion && <button type="button" className="abm-hero-slider-pause" aria-label={paused ? 'Reproduzir carrossel' : 'Pausar carrossel'} onClick={() => setPaused(v => !v)}>{paused ? '▶' : 'Ⅱ'}</button>}
-      </div>
+  }, [total, paused, hovered, focused, reduced]);
+  function move(delta: number) { if (total) setIndex(i => (i % total + delta + total) % total); }
+  if (!total) return null;
+  return <div className="abm-wide-slider" role="region" aria-label="Banners da associação"
+    onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}
+    onFocus={() => setFocused(true)} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setFocused(false); }}>
+    <style>{`
+      .abm-wide-slider { width:100%; min-width:0; }
+      .abm-wide-slider .banner-stage { position:relative; overflow:hidden; border-radius:16px; touch-action:pan-y; }
+      .abm-wide-slider .banner-picture { display:block; width:100%; height:auto; object-fit:contain; animation:abmBannerFade .3s ease; }
+      .abm-wide-slider .banner-toolbar { display:flex; align-items:center; justify-content:center; gap:8px; flex-wrap:wrap; padding:5px 8px; }
+      .abm-wide-slider button { font:inherit; color:var(--verde-escuro); cursor:pointer; }
+      .abm-wide-slider .banner-control { min-width:34px; min-height:34px; border:1px solid #cbdad6; border-radius:9px; background:#fff; padding:3px 8px; font-size:15px; }
+      .abm-wide-slider .banner-dots { display:flex; flex-wrap:wrap; justify-content:center; }
+      .abm-wide-slider .banner-dot { border:0; background:none; padding:0; width:20px; height:28px; display:grid; place-items:center; }
+      .abm-wide-slider .banner-dot span { width:7px; height:7px; background:#a7b8b4; border-radius:20px; }
+      .abm-wide-slider .banner-dot[aria-current=true] span { width:16px; background:var(--verde); }
+      .abm-wide-slider .banner-count { font-size:12px; color:var(--texto-claro); }
+      .abm-wide-slider dialog { margin:auto; width:min(98vw, 1400px); max-width:98vw; max-height:95vh; border:0; background:#fff; border-radius:12px; padding:8px; }
+      .abm-wide-slider dialog::backdrop { background:rgba(0,0,0,.85); }
+      .abm-wide-slider dialog img { display:block; width:100%; max-height:85vh; object-fit:contain; }
+      @keyframes abmBannerFade { from {opacity:.65} to {opacity:1} }
+      @media(max-width:768px){ .abm-wide-slider .banner-stage { border-radius:0; } .abm-wide-slider .banner-toolbar { gap:4px; } }
+      @media(prefers-reduced-motion:reduce){ .abm-wide-slider .banner-picture { animation:none; } }
+    `}</style>
+    <div className="banner-stage" onTouchStart={e => { const t=e.touches[0]; touch.current=t?{x:t.clientX,y:t.clientY}:null; }}
+      onTouchCancel={() => { touch.current=null; }} onTouchEnd={e => { const a=touch.current; touch.current=null; const t=e.changedTouches[0]; if(a&&t&&total>1){const x=t.clientX-a.x,y=t.clientY-a.y;if(Math.abs(x)>40&&Math.abs(x)>Math.abs(y)*1.3)move(x<0?1:-1);}}}>
+      <img key={slides[current]} className="banner-picture" src={slides[current]} alt={`Banner da Associação Manancial ${current+1} de ${total}`} loading="eager" decoding="async" />
     </div>
-  );
+    <div className="banner-toolbar">
+      {total>1 && <><button type="button" className="banner-control" onClick={()=>move(-1)} aria-label="Banner anterior">‹</button>
+      <div className="banner-dots">{slides.map((url,i)=><button key={url} type="button" className="banner-dot" aria-label={`Exibir banner ${i+1}`} aria-current={i===current} onClick={()=>setIndex(i)}><span/></button>)}</div>
+      <button type="button" className="banner-control" onClick={()=>move(1)} aria-label="Próximo banner">›</button>
+      {!reduced&&<button type="button" className="banner-control" onClick={()=>setPaused(v=>!v)} aria-label={paused?'Reproduzir':'Pausar'}>{paused?'▶':'Ⅱ'}</button>}
+      <span className="banner-count">{current+1}/{total}</span></>}
+      <button type="button" className="banner-control" onClick={()=>{setPaused(true);dialog.current?.showModal();}}>Ampliar</button>
+    </div>
+    <dialog ref={dialog} aria-label="Banner ampliado"><button type="button" className="banner-control" onClick={()=>dialog.current?.close()}>Fechar ×</button><img src={slides[current]} alt="Banner ampliado da associação"/></dialog>
+  </div>;
 }
