@@ -1,40 +1,58 @@
 
 import { NextResponse } from 'next/server';
 import { pool } from '../../../lib/db';
+import { ensureSchema } from '../../../lib/schema';
 import { makePix } from '../../../lib/pix';
+import { createPixOrder } from '../../../lib/mercadopago';
 import QRCode from 'qrcode';
 import { randomBytes } from 'crypto';
 
 export const runtime = 'nodejs';
 
+function respond(
+  data: Record<string, unknown>,
+  status = 200
+) {
+  return NextResponse.json(data, {
+    status,
+    headers: { 'Cache-Control': 'no-store' },
+  });
+}
+
 export async function POST(req: Request) {
   try {
-    // 1. Verificar a configuração do Pix.
-    if (
-      !process.env.PIX_KEY?.trim() ||
-      !process.env.PIX_RECEIVER_NAME?.trim()
-    ) {
-      console.error('PIX_CONFIG_MISSING');
+    const mpEnabled =
+      process.env.MERCADOPAGO_PIX_ENABLED === 'true';
 
-      return NextResponse.json(
-        {
-          error:
-            'Pix indisponível: configuração do servidor incompleta.',
-        },
-        { status: 503 }
+    if (
+      mpEnabled &&
+      !process.env.MERCADOPAGO_ACCESS_TOKEN?.trim()
+    ) {
+      return respond(
+        { error: 'Pix temporariamente indisponível.' },
+        503
       );
     }
 
-    // 2. Ler os dados enviados pelo formulário.
+    if (
+      !mpEnabled &&
+      (
+        !process.env.PIX_KEY?.trim() ||
+        !process.env.PIX_RECEIVER_NAME?.trim()
+      )
+    ) {
+      return respond(
+        { error: 'Configuração Pix incompleta.' },
+        503
+      );
+    }
+
     let body: any;
 
     try {
       body = await req.json();
     } catch {
-      return NextResponse.json(
-        { error: 'Dados da solicitação inválidos.' },
-        { status: 400 }
-      );
+      return respond({ error: 'Dados inválidos.' }, 400);
     }
 
     if (
@@ -42,29 +60,28 @@ export async function POST(req: Request) {
       typeof body !== 'object' ||
       Array.isArray(body)
     ) {
-      return NextResponse.json(
-        { error: 'Dados da solicitação inválidos.' },
-        { status: 400 }
-      );
+      return respond({ error: 'Dados inválidos.' }, 400);
     }
 
-    // 3. Validar o valor da doação.
     const amount = Number(body.amount);
     const cents = Math.round(amount * 100);
 
     if (
+      body.amount === null ||
+      body.amount === undefined ||
+      body.amount === '' ||
       !Number.isFinite(amount) ||
+      !Number.isSafeInteger(cents) ||
       Math.abs(amount * 100 - cents) > 0.001 ||
       cents < 100 ||
       cents > 100000000
     ) {
-      return NextResponse.json(
+      return respond(
         { error: 'Valor fora do limite permitido.' },
-        { status: 400 }
+        400
       );
     }
 
-    // 4. Dados opcionais do doador.
     const name = String(body.name || '')
       .trim()
       .slice(0, 80);
@@ -73,7 +90,6 @@ export async function POST(req: Request) {
       .trim()
       .slice(0, 500);
 
-    // 5. Validar a campanha selecionada.
     const campaignId =
       body.campaignId === null ||
       body.campaignId === undefined ||
@@ -88,45 +104,91 @@ export async function POST(req: Request) {
         campaignId <= 0
       )
     ) {
-      return NextResponse.json(
+      return respond(
         { error: 'Campanha inválida.' },
-        { status: 400 }
+        400
       );
     }
+
+    const email = String(body.email || '')
+      .trim()
+      .toLowerCase();
+
+    if (
+      mpEnabled &&
+      (
+        email.length > 254 ||
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+      )
+    ) {
+      return respond(
+        {
+          error:
+            'Informe um e-mail válido para gerar o Pix.',
+        },
+        400
+      );
+    }
+
+    await ensureSchema();
 
     if (campaignId !== null) {
       const campaign = await pool.query(
         `SELECT 1
          FROM campaigns
-         WHERE id = $1 AND active = true`,
+         WHERE id = $1
+           AND active = true`,
         [campaignId]
       );
 
       if (!campaign.rowCount) {
-        return NextResponse.json(
+        return respond(
           { error: 'Campanha inválida.' },
-          { status: 400 }
+          400
         );
       }
     }
 
-    // 6. Gerar um identificador único para a doação.
     const txid = randomBytes(12)
       .toString('hex')
       .toUpperCase();
 
-    // 7. Gerar o Pix com a configuração atual.
-    const code = makePix(cents, txid);
+    // PIX TRADICIONAL
+    if (!mpEnabled) {
+      const code = makePix(cents, txid);
 
-    // 8. Gerar a imagem do QR Code.
-    const qr = await QRCode.toDataURL(code, {
-      margin: 2,
-      width: 320,
-      errorCorrectionLevel: 'M',
-    });
+      const qr = await QRCode.toDataURL(code, {
+        margin: 2,
+        width: 320,
+        errorCorrectionLevel: 'M',
+      });
 
-    // 9. Registrar a contribuição no banco.
-    // O pagamento permanece pendente.
+      await pool.query(
+        `INSERT INTO contributions
+         (
+           amount_cents,
+           donor_name,
+           message,
+           campaign_id,
+           pix_txid,
+           payment_provider
+         )
+         VALUES ($1, $2, $3, $4, $5, 'static_pix')`,
+        [cents, name, message, campaignId, txid]
+      );
+
+      return respond({
+        code,
+        qr,
+        receiver: process.env.PIX_RECEIVER_NAME,
+        txid,
+        status: 'awaiting_manual_verification',
+        provider: 'static_pix',
+      });
+    }
+
+    // MERCADO PAGO
+    // Registrar antes de criar o pedido.
     await pool.query(
       `INSERT INTO contributions
        (
@@ -134,41 +196,107 @@ export async function POST(req: Request) {
          donor_name,
          message,
          campaign_id,
-         pix_txid
+         pix_txid,
+         payment_provider
        )
-       VALUES ($1, $2, $3, $4, $5)`,
-      [
-        cents,
-        name,
-        message,
-        campaignId,
-        txid,
-      ]
+       VALUES ($1, $2, $3, $4, $5, 'mercadopago')`,
+      [cents, name, message, campaignId, txid]
     );
 
-    // 10. Retornar o Pix e sua referência.
-    return NextResponse.json(
-      {
-        code,
-        qr,
-        receiver: process.env.PIX_RECEIVER_NAME,
+    const order = await createPixOrder({
+      cents,
+      email,
+      txid,
+    });
 
-        // Referência para a futura comunicação
-        // de pagamento pelo doador.
-        txid,
+    if (
+      !order.id ||
+      order.external_reference !== txid
+    ) {
+      console.error(
+        'Mercado Pago: pedido sem identificação válida',
+        txid
+      );
 
-        // Não representa pagamento recebido.
-        status: 'awaiting_manual_verification',
-      },
-      {
-        headers: {
-          'Cache-Control': 'no-store',
+      return respond(
+        {
+          error:
+            'Não foi possível concluir a geração do Pix. Tente novamente.',
         },
-      }
+        502
+      );
+    }
+
+    await pool.query(
+      `UPDATE contributions
+       SET mp_order_id = $1
+       WHERE pix_txid = $2
+         AND payment_provider = 'mercadopago'
+         AND (
+           mp_order_id IS NULL OR
+           mp_order_id = $1
+         )`,
+      [order.id, txid]
     );
+
+    const payments =
+      order.transactions?.payments || [];
+
+    if (payments.length !== 1) {
+      console.error(
+        'Mercado Pago: quantidade inesperada de pagamentos',
+        txid
+      );
+
+      return respond(
+        {
+          error:
+            'O Pix ainda não está disponível. Tente novamente.',
+        },
+        502
+      );
+    }
+
+    const payment = payments[0];
+    const code = payment.payment_method?.qr_code;
+
+    if (
+      payment.payment_method?.id !== 'pix' ||
+      payment.payment_method?.type !== 'bank_transfer' ||
+      typeof code !== 'string' ||
+      !code.trim()
+    ) {
+      console.error(
+        'Mercado Pago: QR Code Pix inválido',
+        txid
+      );
+
+      return respond(
+        {
+          error:
+            'O Pix ainda não está disponível. Tente novamente.',
+        },
+        502
+      );
+    }
+
+    const qr = await QRCode.toDataURL(code, {
+      margin: 2,
+      width: 320,
+      errorCorrectionLevel: 'M',
+    });
+
+    return respond({
+      code,
+      qr,
+      receiver:
+        process.env.PIX_RECEIVER_NAME ||
+        'Mercado Pago',
+      txid,
+      status: 'awaiting_manual_verification',
+      provider: 'mercadopago',
+    });
   } catch (error) {
-    // Evitar expor dados financeiros ou
-    // informações internas ao visitante.
     const err = error as Error & {
       code?: string;
     };
@@ -177,33 +305,27 @@ export async function POST(req: Request) {
       err.message?.startsWith('PIX_')
         ? 'PIX_CONFIGURATION'
         : err.code &&
-            (
-              err.code.startsWith('08') ||
-              err.code.startsWith('23') ||
-              err.code.startsWith('42')
-            )
+          (
+            err.code.startsWith('08') ||
+            err.code.startsWith('23') ||
+            err.code.startsWith('42')
+          )
           ? 'DATABASE_ERROR'
           : 'PIX_INTERNAL_ERROR';
 
     console.error('PIX API error:', {
       category,
       code: err.code || null,
-      message:
-        err.message || 'Erro desconhecido',
+      message: err.message || 'Erro desconhecido',
     });
 
-    return NextResponse.json(
+    return respond(
       {
         error:
           'Não foi possível gerar Pix. Tente novamente.',
         category,
       },
-      {
-        status: 500,
-        headers: {
-          'Cache-Control': 'no-store',
-        },
-      }
+      500
     );
   }
 }

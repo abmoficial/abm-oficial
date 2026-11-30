@@ -102,3 +102,8 @@ ALTER TABLE site_settings ADD COLUMN IF NOT EXISTS color_header TEXT NOT NULL DE
 ALTER TABLE site_settings ADD COLUMN IF NOT EXISTS color_footer TEXT NOT NULL DEFAULT '#0f2e28';
 ALTER TABLE site_settings ADD COLUMN IF NOT EXISTS color_button TEXT NOT NULL DEFAULT '#1a4d42';
 ALTER TABLE site_settings ADD COLUMN IF NOT EXISTS color_button_text TEXT NOT NULL DEFAULT '#ffffff';
+
+-- ABM - Suporte a multiplas imagens no banner Hero
+ALTER TABLE site_settings
+ADD COLUMN IF NOT EXISTS hero_images
+TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[];

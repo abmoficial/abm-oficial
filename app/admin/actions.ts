@@ -6,7 +6,7 @@ import { unlink } from 'fs/promises';
 import path from 'path';
 import { pool } from '../../lib/db';
 import { KEY_RE, storageDir } from '../../lib/shopfiles';
-import { getAdmin, requireArea, login as doLogin, logout as doLogout } from '../../lib/auth';
+import { getAdmin, requireArea, requirePixConfirmationAdmin, login as doLogin, logout as doLogout } from '../../lib/auth';
 
 function checkOrigin(h: Headers) {
   const origin = h.get('origin') || '';
@@ -45,34 +45,83 @@ export async function logout() {
   redirect('/login');
 }
 
+
 export async function saveSite(fd: FormData) {
   checkOrigin(await headers());
   const a = await requireArea('site');
 
+  const heroImages = Array.from(
+    new Set(
+      (
+        fd.has('hero_images_present')
+          ? fd.getAll('hero_images')
+          : [fd.get('hero_image')]
+      )
+        .map(value => mediaUrl(String(value || '').trim()))
+        .filter(Boolean)
+    )
+  ).slice(0, 20);
+
   const fields = [
     'site_name', 'hero_title', 'hero_text', 'button_text',
     'about_title', 'about_text', 'footer_text', 'primary_color',
-    'color_header', 'color_footer', 'color_button', 'color_button_text',
-    'hero_image', 'logo_url',
-    'stories_title', 'stories_subtitle', 'impact_title', 'impact_subtitle',
-    'donate_title', 'donate_subtitle', 'cta_title', 'cta_text',
-    'contact_email', 'contact_whatsapp', 'youtube_url', 'instagram_url',
+    'color_header', 'color_footer', 'color_button',
+    'color_button_text',
+    'hero_image', 'hero_images', 'logo_url',
+    'stories_title', 'stories_subtitle',
+    'impact_title', 'impact_subtitle',
+    'donate_title', 'donate_subtitle',
+    'cta_title', 'cta_text',
+    'contact_email', 'contact_whatsapp',
+    'youtube_url', 'instagram_url',
   ] as const;
 
   const values = fields.map((k) => {
-    if (k === 'hero_image' || k === 'logo_url') return mediaUrl(text(fd, k, 500));
-    return text(fd, k, k.includes('text') || k.includes('subtitle') ? 3000 : 300);
+    if (k === 'hero_images') return heroImages;
+
+    if (k === 'hero_image') {
+      return heroImages[0] || '';
+    }
+
+    if (k === 'logo_url') {
+      return mediaUrl(text(fd, k, 500));
+    }
+
+    return text(
+      fd,
+      k,
+      k.includes('text') || k.includes('subtitle')
+        ? 3000
+        : 300
+    );
   });
 
-  const sets = fields.map((k, i) => `${k}=$${i + 1}`).join(',');
+  const sets = fields
+    .map((k, i) => `${k}=$${i + 1}`)
+    .join(',');
+
   await pool.query(
-    `UPDATE site_settings SET ${sets}, updated_at=now(), updated_by=$${fields.length + 1} WHERE id=1`,
+    `UPDATE site_settings
+     SET ${sets},
+         updated_at=now(),
+         updated_by=$${fields.length + 1}
+     WHERE id=1`,
     [...values, a.id]
   );
+
   await pool.query(
-    'INSERT INTO audit_logs(actor_id,action,details) VALUES($1,$2,$3)',
-    [a.id, 'site.update', JSON.stringify({ fields })]
+    `INSERT INTO audit_logs(actor_id,action,details)
+     VALUES($1,$2,$3)`,
+    [
+      a.id,
+      'site.update',
+      JSON.stringify({
+        fields,
+        heroImagesCount: heroImages.length,
+      }),
+    ]
   );
+
   revalidatePath('/');
   revalidatePath('/admin');
 }
@@ -423,5 +472,37 @@ export async function markShopOrderPaid(fd: FormData) {
   );
   await pool.query('INSERT INTO audit_logs(actor_id,action,details) VALUES($1,$2,$3)', [a.id, 'shop.order.deliver', JSON.stringify({ id })]);
   revalidatePath('/loja');
+  revalidatePath('/admin');
+}
+
+/* ===== CONFIRMAÇÃO MANUAL DE DOAÇÃO PIX ===== */
+export async function confirmPixDonation(fd: FormData) {
+  const h = await headers();
+  const origin = h.get('origin');
+  const host = h.get('host');
+  if (origin && (!host || new URL(origin).host !== host)) throw Error('Origem não autorizada');
+  const admin = await requirePixConfirmationAdmin();
+  const id = Number(fd.get('id'));
+  if (!Number.isSafeInteger(id) || id <= 0) throw Error('Doação inválida');
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const updated = await client.query(
+      `UPDATE contributions SET status='confirmed', confirmed_at=now()
+       WHERE id=$1 AND status='awaiting_manual_verification'
+         AND payment_provider='static_pix'
+       RETURNING id, amount_cents, pix_txid`,
+      [id]
+    );
+    if (!updated.rowCount) throw Error('Doação não encontrada ou já processada');
+    await client.query(
+      'INSERT INTO audit_logs(actor_id,action,details) VALUES($1,$2,$3)',
+      [admin.id, 'pix.confirm', JSON.stringify({ contributionId: id, amountCents: updated.rows[0].amount_cents, txid: updated.rows[0].pix_txid })]
+    );
+    await client.query('COMMIT');
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw e;
+  } finally { client.release(); }
   revalidatePath('/admin');
 }
