@@ -4,6 +4,7 @@ import { ensureSchema } from '../lib/schema';
 import Donation from './donation';
 import Carousel from './components/Carousel';
 import SiteHeader from './components/SiteHeader';
+import HeroSlider from './components/HeroSlider';
 
 export const dynamic = 'force-dynamic';
 
@@ -63,7 +64,17 @@ export default async function Home() {
   const siteName =
     s.site_name || 'Associação Beneficente Manancial';
 
-  const bannerUrl = s.hero_image || '';
+  const savedHeroImages: string[] = Array.isArray(s.hero_images)
+    ? s.hero_images.filter((url: unknown): url is string =>
+        typeof url === 'string' && url.trim().length > 0
+      )
+    : [];
+
+  const heroImages = savedHeroImages.length > 0
+    ? savedHeroImages
+    : typeof s.hero_image === 'string' && s.hero_image.trim()
+      ? [s.hero_image]
+      : [];
 
   return (
     <div className="abm-site">
@@ -406,19 +417,7 @@ export default async function Home() {
 
           <div className="hero-card">
             <div className="hero-card-image">
-              {bannerUrl ? (
-                <img
-                  src={bannerUrl}
-                  alt="Banner da Associação Beneficente Manancial"
-                  className="hero-banner"
-                  loading="eager"
-                  decoding="async"
-                />
-              ) : (
-                <div className="hero-card-image-empty">
-                  💚
-                </div>
-              )}
+              <HeroSlider images={heroImages} />
             </div>
 
             <h3>Sua doação chega onde mais precisa</h3>
