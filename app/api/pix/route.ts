@@ -153,8 +153,7 @@ export async function POST(req: Request) {
       .toString('hex')
       .toUpperCase();
 
-    // PIX ANTIGO
-    // Mantido enquanto Mercado Pago estiver desativado.
+    // PIX TRADICIONAL
     if (!mpEnabled) {
       const code = makePix(cents, txid);
 
@@ -189,8 +188,7 @@ export async function POST(req: Request) {
     }
 
     // MERCADO PAGO
-    // Registrar primeiro para que o webhook consiga
-    // localizar uma notificação antecipada.
+    // Registrar antes de criar o pedido.
     await pool.query(
       `INSERT INTO contributions
        (
@@ -205,9 +203,6 @@ export async function POST(req: Request) {
       [cents, name, message, campaignId, txid]
     );
 
-    // Uma falha aqui não significa necessariamente
-    // que a cobrança não foi criada no provedor.
-    // Preservamos o registro para conciliação.
     const order = await createPixOrder({
       cents,
       email,
@@ -232,7 +227,6 @@ export async function POST(req: Request) {
       );
     }
 
-    // Salvar o pedido antes de devolver o QR Code.
     await pool.query(
       `UPDATE contributions
        SET mp_order_id = $1
@@ -245,7 +239,8 @@ export async function POST(req: Request) {
       [order.id, txid]
     );
 
-    const payments = order.transactions?.payments || [];
+    const payments =
+      order.transactions?.payments || [];
 
     if (payments.length !== 1) {
       console.error(
@@ -263,7 +258,6 @@ export async function POST(req: Request) {
     }
 
     const payment = payments[0];
-
     const code = payment.payment_method?.qr_code;
 
     if (
@@ -303,17 +297,33 @@ export async function POST(req: Request) {
       provider: 'mercadopago',
     });
   } catch (error) {
-    console.error(
-      'PIX API error:',
-      error instanceof Error
-        ? error.message
-        : 'Erro desconhecido'
-    );
+    const err = error as Error & {
+      code?: string;
+    };
+
+    const category =
+      err.message?.startsWith('PIX_')
+        ? 'PIX_CONFIGURATION'
+        : err.code &&
+          (
+            err.code.startsWith('08') ||
+            err.code.startsWith('23') ||
+            err.code.startsWith('42')
+          )
+          ? 'DATABASE_ERROR'
+          : 'PIX_INTERNAL_ERROR';
+
+    console.error('PIX API error:', {
+      category,
+      code: err.code || null,
+      message: err.message || 'Erro desconhecido',
+    });
 
     return respond(
       {
         error:
           'Não foi possível gerar Pix. Tente novamente.',
+        category,
       },
       500
     );
